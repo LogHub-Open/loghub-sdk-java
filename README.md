@@ -53,7 +53,7 @@ O **LogHub SDK** é um monorepo Maven multi-módulo que fornece uma biblioteca J
 ## 📁 Estrutura do Monorepo
 
 ```
-loghub-sdk/
+loghub-sdk-java/
 ├── pom.xml                    # POM pai com configurações compartilhadas
 ├── loghub-contract/           # Módulo de contratos (modelo de dados)
 │   ├── pom.xml
@@ -117,8 +117,8 @@ Biblioteca de logging que envia eventos estruturados para a API central via HTTP
 ### Opção A — Instalação local (desenvolvimento)
 
 ```bash
-git clone https://github.com/LogHub-Open/loghub-sdk.git
-cd loghub-sdk
+git clone https://github.com/LogHub-Open/loghub-sdk-java.git
+cd loghub-sdk-java
 mvn clean install
 ```
 
