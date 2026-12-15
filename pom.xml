@@ -5,13 +5,34 @@
 
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>io.loghub</groupId>
-    <artifactId>loghub-sdk</artifactId>
+    <groupId>io.github.loghub-open</groupId>
+    <artifactId>loghub-sdk-java</artifactId>
     <version>0.1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
 
     <name>LogHub SDK</name>
-    <description>LogHub SDK - Multi-module Maven project for structured logging</description>
+    <description>LogHub SDK - Logback appender that ships structured logs to a self-hosted LogHub</description>
+    <url>https://github.com/LogHub-Open/loghub-sdk-java</url>
+
+    <!-- Metadata required by Maven Central -->
+    <licenses>
+        <license>
+            <name>MIT License</name>
+            <url>https://opensource.org/licenses/MIT</url>
+        </license>
+    </licenses>
+    <developers>
+        <developer>
+            <name>LogHub Open contributors</name>
+            <organization>LogHub-Open</organization>
+            <organizationUrl>https://github.com/LogHub-Open</organizationUrl>
+        </developer>
+    </developers>
+    <scm>
+        <connection>scm:git:https://github.com/LogHub-Open/loghub-sdk-java.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/LogHub-Open/loghub-sdk-java.git</developerConnection>
+        <url>https://github.com/LogHub-Open/loghub-sdk-java</url>
+    </scm>
 
     <modules>
         <module>loghub-contract</module>
@@ -70,7 +91,7 @@
 
             <!-- Internal modules -->
             <dependency>
-                <groupId>io.loghub</groupId>
+                <groupId>io.github.loghub-open</groupId>
                 <artifactId>loghub-contract</artifactId>
                 <version>${project.version}</version>
             </dependency>
@@ -84,13 +105,6 @@
             </dependency>
         </dependencies>
     </dependencyManagement>
-
-    <distributionManagement>
-        <repository>
-            <id>github</id>
-            <url>https://maven.pkg.github.com/LogHub-Open/loghub-sdk-java</url>
-        </repository>
-    </distributionManagement>
 
     <build>
         <pluginManagement>
@@ -121,5 +135,76 @@
             </plugins>
         </pluginManagement>
     </build>
+
+    <profiles>
+        <!-- mvn deploy -Prelease: sources, javadoc, GPG signature and upload to Maven Central.
+             Runs from .github/workflows/publish.yml on a v* tag. -->
+        <profile>
+            <id>release</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-source-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>attach-sources</id>
+                                <goals>
+                                    <goal>jar-no-fork</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-javadoc-plugin</artifactId>
+                        <version>3.11.2</version>
+                        <configuration>
+                            <doclint>none</doclint>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>attach-javadocs</id>
+                                <goals>
+                                    <goal>jar</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-gpg-plugin</artifactId>
+                        <version>3.2.7</version>
+                        <configuration>
+                            <gpgArguments>
+                                <arg>--pinentry-mode</arg>
+                                <arg>loopback</arg>
+                            </gpgArguments>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>sign-artifacts</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>sign</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.sonatype.central</groupId>
+                        <artifactId>central-publishing-maven-plugin</artifactId>
+                        <version>0.9.0</version>
+                        <extensions>true</extensions>
+                        <configuration>
+                            <publishingServerId>central</publishingServerId>
+                            <autoPublish>true</autoPublish>
+                            <waitUntil>published</waitUntil>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 
 </project>
