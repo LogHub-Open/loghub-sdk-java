@@ -15,4 +15,6 @@ jobs:
           distribution: temurin
           java-version: 17
           cache: maven
-      - run: mvn -B clean verify
+      # ContractTest validates the JSON the SDK sends against components.schemas.LogEvent
+      - run: curl -fsSL -o "$RUNNER_TEMP/openapi.json" https://raw.githubusercontent.com/LogHub-Open/loghub/main/contract/openapi.json
+      - run: mvn -B clean verify "-Dcontract.openapi=$RUNNER_TEMP/openapi.json"
