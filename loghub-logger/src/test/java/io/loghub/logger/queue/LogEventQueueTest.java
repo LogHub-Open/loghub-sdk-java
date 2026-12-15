@@ -8,7 +8,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
-import java.util.concurrent.CompletableFuture;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -23,7 +24,7 @@ class LogEventQueueTest {
     @BeforeEach
     void setUp() {
         mockHttpClient = new MockHttpClient();
-        queue = new LogEventQueue(mockHttpClient, 100, 1);
+        queue = new LogEventQueue(mockHttpClient, 100, 1, 10, 50);
     }
 
     @AfterEach
@@ -64,7 +65,7 @@ class LogEventQueueTest {
     @Test
     void shouldDropEventsWhenQueueIsFull() {
         // Create queue with capacity 2
-        queue = new LogEventQueue(mockHttpClient, 2, 1);
+        queue = new LogEventQueue(mockHttpClient, 2, 1, 10, 50);
         // Don't start - so events stay in queue
 
         queue.start();
@@ -93,6 +94,39 @@ class LogEventQueueTest {
         assertTrue(queue.getQueueSize() < 5);
     }
 
+    @Test
+    void shouldSendBatchWhenFull() throws InterruptedException {
+        queue = new LogEventQueue(mockHttpClient, 100, 1, 10, 60_000);
+        queue.start();
+        for (int i = 0; i < 25; i++) {
+            queue.enqueue(createTestEvent());
+        }
+        Thread.sleep(300);
+        // two full batches go out at once; the remaining 5 wait for the interval
+        assertEquals(List.of(10, 10), mockHttpClient.batches());
+    }
+
+    @Test
+    void shouldFlushPartialBatchAfterInterval() throws InterruptedException {
+        queue.start();
+        for (int i = 0; i < 3; i++) {
+            queue.enqueue(createTestEvent());
+        }
+        Thread.sleep(300);
+        assertEquals(List.of(3), mockHttpClient.batches());
+    }
+
+    @Test
+    void shouldFlushRemainingEventsOnStop() {
+        queue = new LogEventQueue(mockHttpClient, 100, 1, 10, 60_000);
+        queue.start();
+        for (int i = 0; i < 4; i++) {
+            queue.enqueue(createTestEvent());
+        }
+        queue.stop();
+        assertEquals(List.of(4), mockHttpClient.batches());
+    }
+
     private LogEvent createTestEvent() {
         return LogEvent.builder()
                 .application("test-app")
@@ -107,20 +141,19 @@ class LogEventQueueTest {
      * Mock HTTP client for testing.
      */
     private static class MockHttpClient extends LogHubHttpClient {
-        private int sendCount = 0;
+        private final List<Integer> batches = new ArrayList<>();
 
         MockHttpClient() {
             super("http://localhost:8080/logs", 1000);
         }
 
         @Override
-        public CompletableFuture<Void> sendAsync(LogEvent logEvent) {
-            sendCount++;
-            return CompletableFuture.completedFuture(null);
+        public synchronized void send(List<LogEvent> events) {
+            batches.add(events.size());
         }
 
-        public int getSendCount() {
-            return sendCount;
+        synchronized List<Integer> batches() {
+            return new ArrayList<>(batches);
         }
     }
 }
