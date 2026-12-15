@@ -30,6 +30,8 @@ public class LogHubHttpClient {
     public static final int MAX_BATCH_EVENTS = 1000;
     /** Server limit is 1 MB per request; keep a margin for multi-byte characters. */
     static final int MAX_BATCH_BYTES = 900 * 1024;
+    /** Backoff between retries of a 5xx or network error. */
+    private static final long[] RETRY_DELAYS_MS = {500, 2000};
 
     private final HttpClient httpClient;
     private final ExecutorService executorService;
@@ -121,6 +123,27 @@ public class LogHubHttpClient {
     }
 
     private void post(String json, int count) {
+        // 5xx (e.g. SQLITE_BUSY on the server) is transient: retry with a short backoff.
+        for (int attempt = 0; ; attempt++) {
+            int status = postOnce(json, count);
+            if (status < 500 || attempt >= RETRY_DELAYS_MS.length) {
+                if (status >= 300) {
+                    failedCount.addAndGet(count);
+                }
+                return;
+            }
+            try {
+                Thread.sleep(RETRY_DELAYS_MS[attempt]);
+            } catch (InterruptedException e) {
+                failedCount.addAndGet(count);
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+    }
+
+    /** Returns the HTTP status (rejected items already counted), or 599 on network error. */
+    private int postOnce(String json, int count) {
         try {
             HttpRequest.Builder requestBuilder = HttpRequest.newBuilder()
                     .uri(URI.create(endpoint))
@@ -132,18 +155,17 @@ public class LogHubHttpClient {
             HttpResponse<String> response = httpClient.send(
                     requestBuilder.POST(HttpRequest.BodyPublishers.ofString(json)).build(),
                     HttpResponse.BodyHandlers.ofString());
-            if (response.statusCode() >= 300) {
-                failedCount.addAndGet(count);
-                return;
+            if (response.statusCode() < 300) {
+                // 200 {accepted, rejected[{index, reason}]}: count per-event rejections
+                failedCount.addAndGet(objectMapper.readTree(response.body()).path("rejected").size());
             }
-            // 200 {accepted, rejected[{index, reason}]}: count per-event rejections
-            failedCount.addAndGet(objectMapper.readTree(response.body()).path("rejected").size());
+            return response.statusCode();
         } catch (InterruptedException e) {
-            failedCount.addAndGet(count);
             Thread.currentThread().interrupt();
+            return 499; // not retried
         } catch (Exception e) {
             // Never throw - we never want to impact the application
-            failedCount.addAndGet(count);
+            return 599;
         }
     }
 

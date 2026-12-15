@@ -72,6 +72,26 @@ class LogHubHttpClientTest {
     }
 
     @Test
+    void retriesOn5xx() throws IOException {
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        int[] calls = {0};
+        server.createContext("/api/logs", exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            int status = ++calls[0] == 1 ? 500 : 200;
+            byte[] out = "{\"accepted\":2,\"rejected\":[]}".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(status, out.length);
+            exchange.getResponseBody().write(out);
+            exchange.close();
+        });
+        server.start();
+        LogHubHttpClient client = new LogHubHttpClient(
+                "http://127.0.0.1:" + server.getAddress().getPort() + "/api/logs", 2000, "k");
+        client.send(events(2, "hello"));
+        assertEquals(2, calls[0]);
+        assertEquals(0, client.getFailedCount());
+    }
+
+    @Test
     void neverThrowsWhenServerIsDown() {
         LogHubHttpClient client = new LogHubHttpClient("http://127.0.0.1:1/api/logs", 500, "k");
         assertDoesNotThrow(() -> client.send(events(2, "hello")));
