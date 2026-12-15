@@ -156,7 +156,7 @@ Nos projetos consumidores, adicione o repositório e a dependência corresponden
 
     <appender name="LOGHUB" class="io.loghub.logger.appender.HttpLogAppender">
         <endpoint>http://api.loghub.io/api/logs</endpoint>
-        <application>minha-aplicacao</application>
+        <!-- application é opcional: a apiKey identifica a aplicação -->
         <environment>production</environment>
         <apiKey>${LOGHUB_API_KEY:-}</apiKey>
         <timeoutMs>5000</timeoutMs>
@@ -232,6 +232,16 @@ public class OrderService {
 
 ## 🔐 Configuração da API Key
 
+Cada aplicação no LogHub tem a sua chave de ingestão, e a chave diz ao servidor de qual aplicação
+são os logs. Por isso `application` é opcional no appender.
+
+- A chave da aplicação `default` aparece **uma única vez** no log do container no primeiro boot
+  (`docker logs <container>`).
+- Para outras aplicações, crie a aplicação na tela **Aplicações** da UI e copie a chave gerada.
+  O servidor guarda só o hash: se perder a chave, revogue e gere outra.
+- Se `application` for configurado e não for o nome da aplicação dona da chave, o servidor rejeita
+  os eventos.
+
 A API Key é enviada no header `X-API-KEY` e resolvida na seguinte ordem de prioridade:
 
 | Prioridade | Fonte | Exemplo |
@@ -248,7 +258,6 @@ export LOGHUB_API_KEY=sua-api-key-producao
 | Código HTTP | Descrição |
 |-------------|-----------|
 | `401` | API Key ausente ou inválida |
-| `403` | API Key sem permissão para o recurso |
 
 ## 🔒 Mascaramento de Dados Sensíveis
 
@@ -280,7 +289,7 @@ String masked = SensitiveDataMasker.mask("Email: john@test.com, CPF: 123.456.789
 | Propriedade | Tipo | Padrão | Descrição |
 |-------------|------|--------|-----------|
 | `endpoint` | String | — | **Obrigatório.** URL da API LogHub |
-| `application` | String | `unknown` | Nome da aplicação |
+| `application` | String | — | Opcional. A `X-API-KEY` já identifica a aplicação; se vier, precisa ser o nome dela no LogHub |
 | `environment` | String | `unknown` | Ambiente (dev, staging, prod) |
 | `timeoutMs` | int | 5000 | Timeout da requisição HTTP em ms |
 | `queueCapacity` | int | 1000 | Capacidade máxima da fila interna |

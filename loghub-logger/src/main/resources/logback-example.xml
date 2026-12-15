@@ -18,8 +18,8 @@
         <!-- Required: LogHub API endpoint -->
         <endpoint>http://localhost:8080/api/logs</endpoint>
 
-        <!-- Required: Application name for log identification -->
-        <application>my-application</application>
+        <!-- Optional: the apiKey already identifies the application; if set, it must be its name -->
+        <!-- <application>my-application</application> -->
 
         <!-- Required: Environment (e.g., development, staging, production) -->
         <environment>development</environment>

@@ -15,7 +15,7 @@ public final class LogHubConfig {
      */
     public static final String API_KEY_HEADER = "X-API-KEY";
 
-    private String application = "unknown";
+    private String application; // optional: the X-API-KEY identifies the application
     private String environment = "unknown";
     private String endpoint;
     private String apiKey;
