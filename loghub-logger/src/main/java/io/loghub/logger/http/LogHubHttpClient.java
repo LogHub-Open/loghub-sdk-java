@@ -12,7 +12,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
-import java.util.concurrent.CompletableFuture;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
@@ -20,11 +20,16 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * HTTP client for sending log events to the LogHub API.
- * Uses Java's native HttpClient for async communication.
+ * Uses Java's native HttpClient; called from the queue's sender thread.
  */
 public class LogHubHttpClient {
 
     private static final String CONTENT_TYPE_JSON = "application/json";
+
+    /** Server limit for events per request. */
+    public static final int MAX_BATCH_EVENTS = 1000;
+    /** Server limit is 1 MB per request; keep a margin for multi-byte characters. */
+    static final int MAX_BATCH_BYTES = 900 * 1024;
 
     private final HttpClient httpClient;
     private final ExecutorService executorService;
@@ -76,47 +81,69 @@ public class LogHubHttpClient {
     }
 
     /**
-     * Sends a log event asynchronously to the LogHub API.
+     * Sends a batch of events as one JSON array per request ({@code POST /api/logs}).
+     * Blocks the calling (sender) thread until the response arrives; never throws.
+     * The batch is split so no request exceeds {@link #MAX_BATCH_BYTES}. Events the
+     * server rejects ({@code rejected[]}) and failed requests count as failures.
      *
-     * @param logEvent the log event to send
-     * @return a CompletableFuture that completes when the request is done
+     * @param events the events to send, at most {@link #MAX_BATCH_EVENTS}
      */
-    public CompletableFuture<Void> sendAsync(LogEvent logEvent) {
-        try {
-            String json = objectMapper.writeValueAsString(logEvent);
+    public void send(List<LogEvent> events) {
+        StringBuilder body = new StringBuilder("[");
+        int count = 0;
+        for (LogEvent event : events) {
+            String json;
+            try {
+                json = objectMapper.writeValueAsString(event);
+            } catch (JsonProcessingException | RuntimeException e) {
+                failedCount.incrementAndGet();
+                continue;
+            }
+            if (json.length() + 2 > MAX_BATCH_BYTES) { // a single event that never fits
+                failedCount.incrementAndGet();
+                continue;
+            }
+            // ponytail: char count as byte estimate; JSON from Jackson is mostly ASCII, the margin covers the rest
+            if (count > 0 && body.length() + json.length() + 2 > MAX_BATCH_BYTES) {
+                post(body.append(']').toString(), count);
+                body.setLength(1);
+                count = 0;
+            }
+            if (count > 0) {
+                body.append(',');
+            }
+            body.append(json);
+            count++;
+        }
+        if (count > 0) {
+            post(body.append(']').toString(), count);
+        }
+    }
 
+    private void post(String json, int count) {
+        try {
             HttpRequest.Builder requestBuilder = HttpRequest.newBuilder()
                     .uri(URI.create(endpoint))
                     .timeout(timeout)
                     .header("Content-Type", CONTENT_TYPE_JSON);
-
-            // Add API Key header if configured
             if (apiKey != null && !apiKey.isBlank()) {
                 requestBuilder.header(LogHubConfig.API_KEY_HEADER, apiKey);
             }
-
-            HttpRequest request = requestBuilder
-                    .POST(HttpRequest.BodyPublishers.ofString(json))
-                    .build();
-
-            return httpClient.sendAsync(request, HttpResponse.BodyHandlers.discarding())
-                    .thenAccept(response -> {
-                        // We don't throw on error status to avoid impacting the application,
-                        // but we do count it so drop/failure rates are observable.
-                        if (response.statusCode() >= 400) {
-                            failedCount.incrementAndGet();
-                        }
-                    })
-                    .exceptionally(throwable -> {
-                        // Silently handle exceptions - we never want to impact the application
-                        failedCount.incrementAndGet();
-                        return null;
-                    });
-
-        } catch (JsonProcessingException e) {
-            failedCount.incrementAndGet();
-            // Return completed future on serialization error
-            return CompletableFuture.completedFuture(null);
+            HttpResponse<String> response = httpClient.send(
+                    requestBuilder.POST(HttpRequest.BodyPublishers.ofString(json)).build(),
+                    HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() >= 300) {
+                failedCount.addAndGet(count);
+                return;
+            }
+            // 200 {accepted, rejected[{index, reason}]}: count per-event rejections
+            failedCount.addAndGet(objectMapper.readTree(response.body()).path("rejected").size());
+        } catch (InterruptedException e) {
+            failedCount.addAndGet(count);
+            Thread.currentThread().interrupt();
+        } catch (Exception e) {
+            // Never throw - we never want to impact the application
+            failedCount.addAndGet(count);
         }
     }
 

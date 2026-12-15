@@ -45,6 +45,10 @@
         <!-- Optional: Number of worker threads for sending logs (default: 1) -->
         <workerThreads>1</workerThreads>
 
+        <!-- Batch: up to batchSize events per request, or whatever arrived within flushIntervalMs -->
+        <batchSize>100</batchSize>
+        <flushIntervalMs>1000</flushIntervalMs>
+
         <!-- Optional: Minimum log level to send (default: INFO) -->
         <!-- Options: TRACE, DEBUG, INFO, WARN, ERROR -->
         <minimumLevel>INFO</minimumLevel>

@@ -44,7 +44,7 @@ O **LogHub SDK** é um monorepo Maven multi-módulo que fornece uma biblioteca J
 ## 🌟 Funcionalidades
 
 - **🚀 Fácil integração** — configuração simples via `logback.xml`
-- **⚡ Alta performance** — envio assíncrono e não-bloqueante, com fila interna
+- **⚡ Alta performance** — envio assíncrono e não-bloqueante, com fila interna e envio em lote (por tamanho ou por tempo)
 - **🔒 Seguro** — mascaramento automático de dados sensíveis
 - **📦 Leve** — sem dependências pesadas como Spring ou frameworks reativos
 - **🛡️ Fail-safe** — nunca impacta a aplicação, mesmo em caso de falha no envio
@@ -285,6 +285,8 @@ String masked = SensitiveDataMasker.mask("Email: john@test.com, CPF: 123.456.789
 | `timeoutMs` | int | 5000 | Timeout da requisição HTTP em ms |
 | `queueCapacity` | int | 1000 | Capacidade máxima da fila interna |
 | `workerThreads` | int | 1 | Número de threads para envio |
+| `batchSize` | int | 100 | Eventos por request (máximo 1.000; cada request fica abaixo de 1 MB) |
+| `flushIntervalMs` | long | 1000 | Tempo máximo que um evento espera o lote encher |
 | `minimumLevel` | String | `INFO` | Nível mínimo para captura |
 | `enabled` | boolean | true | Habilita/desabilita o appender |
 

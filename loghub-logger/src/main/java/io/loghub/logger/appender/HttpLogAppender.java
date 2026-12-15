@@ -15,7 +15,8 @@ import io.loghub.logger.queue.LogEventQueue;
  * <p>This appender:
  * <ul>
  *   <li>Captures INFO, WARN, and ERROR level logs by default</li>
- *   <li>Sends logs asynchronously to avoid blocking the application</li>
+ *   <li>Sends logs asynchronously, in batches of up to {@code batchSize} events or every
+ *       {@code flushIntervalMs}, to avoid blocking the application</li>
  *   <li>Never throws exceptions that could impact the application</li>
  *   <li>Enriches logs with application metadata</li>
  *   <li>Supports API Key authentication via X-API-KEY header</li>
@@ -30,6 +31,8 @@ import io.loghub.logger.queue.LogEventQueue;
  *     <apiKey>your-api-key</apiKey>
  *     <timeoutMs>5000</timeoutMs>
  *     <queueCapacity>1000</queueCapacity>
+ *     <batchSize>100</batchSize>
+ *     <flushIntervalMs>1000</flushIntervalMs>
  *     <minimumLevel>INFO</minimumLevel>
  * </appender>
  * }</pre>
@@ -54,6 +57,8 @@ public class HttpLogAppender extends UnsynchronizedAppenderBase<ILoggingEvent> {
     private int timeoutMs = 5000;
     private int queueCapacity = 1000;
     private int workerThreads = 1;
+    private int batchSize = 100;
+    private long flushIntervalMs = 1000;
     private boolean enabled = true;
     private Level minimumLevel = Level.INFO;
 
@@ -97,7 +102,7 @@ public class HttpLogAppender extends UnsynchronizedAppenderBase<ILoggingEvent> {
 
             // Initialize components with API Key
             httpClient = new LogHubHttpClient(endpoint, timeoutMs, resolvedApiKey);
-            eventQueue = new LogEventQueue(httpClient, queueCapacity, workerThreads);
+            eventQueue = new LogEventQueue(httpClient, queueCapacity, workerThreads, batchSize, flushIntervalMs);
             converter = new LogEventConverter(config);
 
             // Start the async queue
@@ -233,6 +238,14 @@ public class HttpLogAppender extends UnsynchronizedAppenderBase<ILoggingEvent> {
         this.workerThreads = workerThreads;
     }
 
+    public void setBatchSize(int batchSize) {
+        this.batchSize = batchSize;
+    }
+
+    public void setFlushIntervalMs(long flushIntervalMs) {
+        this.flushIntervalMs = flushIntervalMs;
+    }
+
     public void setEnabled(boolean enabled) {
         this.enabled = enabled;
     }
@@ -273,6 +286,14 @@ public class HttpLogAppender extends UnsynchronizedAppenderBase<ILoggingEvent> {
 
     public int getWorkerThreads() {
         return workerThreads;
+    }
+
+    public int getBatchSize() {
+        return batchSize;
+    }
+
+    public long getFlushIntervalMs() {
+        return flushIntervalMs;
     }
 
     public boolean isEnabled() {
