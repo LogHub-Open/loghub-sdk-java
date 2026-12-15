@@ -114,7 +114,17 @@ Biblioteca de logging que envia eventos estruturados para a API central via HTTP
 - Java 17+
 - Maven 3.8+
 
-### Opção A — Instalação local (desenvolvimento)
+Pelo Maven Central:
+
+```xml
+<dependency>
+    <groupId>io.github.loghub-open</groupId>
+    <artifactId>loghub-logger</artifactId>
+    <version><!-- última versão em https://central.sonatype.com/artifact/io.github.loghub-open/loghub-logger --></version>
+</dependency>
+```
+
+Para usar a versão em desenvolvimento, instale localmente e use `0.1.0-SNAPSHOT`:
 
 ```bash
 git clone https://github.com/LogHub-Open/loghub-sdk-java.git
@@ -122,23 +132,13 @@ cd loghub-sdk-java
 mvn clean install
 ```
 
-```xml
-<dependency>
-    <groupId>io.loghub</groupId>
-    <artifactId>loghub-logger</artifactId>
-    <version>0.1.0-SNAPSHOT</version>
-</dependency>
-```
+### Publicar uma versão (mantenedores)
 
-### Opção B — Repositório corporativo (produção)
-
-Para publicar o SDK em um gerenciador como **Nexus**, **Artifactory** ou **GitHub Packages**, configure o `distributionManagement` no `pom.xml` pai e publique com:
-
-```bash
-mvn clean deploy
-```
-
-Nos projetos consumidores, adicione o repositório e a dependência correspondentes.
+Um push de tag `v*` (ex.: `git tag v0.1.0 && git push origin v0.1.0`) roda o workflow `Publish`,
+que usa a versão da tag, assina com GPG e publica no Maven Central pelo
+`central-publishing-maven-plugin`. Secrets do repositório: `CENTRAL_USERNAME` e `CENTRAL_TOKEN`
+(token do portal central.sonatype.com), `GPG_PRIVATE_KEY` (chave privada em ASCII armored) e
+`GPG_PASSPHRASE`.
 
 ## 🚀 Como Usar
 
