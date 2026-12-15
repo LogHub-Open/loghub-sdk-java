@@ -70,7 +70,7 @@ public final class LogEventConverter {
         }
 
         return LogEvent.builder()
-                .application(config.getApplication())
+                .application(blankToNull(config.getApplication()))
                 .environment(config.getEnvironment())
                 .level(convertLevel(loggingEvent.getLevel()))
                 .message(message)
@@ -176,5 +176,8 @@ public final class LogEventConverter {
 
         return metadata;
     }
-}
 
+    private static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value;
+    }
+}

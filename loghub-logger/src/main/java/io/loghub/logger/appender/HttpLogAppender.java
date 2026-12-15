@@ -26,7 +26,6 @@ import io.loghub.logger.queue.LogEventQueue;
  * <pre>{@code
  * <appender name="LOGHUB" class="io.loghub.logger.appender.HttpLogAppender">
  *     <endpoint>http://api.loghub.io/api/logs</endpoint>
- *     <application>my-service</application>
  *     <environment>production</environment>
  *     <apiKey>your-api-key</apiKey>
  *     <timeoutMs>5000</timeoutMs>
@@ -51,7 +50,7 @@ public class HttpLogAppender extends UnsynchronizedAppenderBase<ILoggingEvent> {
 
     // Configuration properties (set via logback.xml)
     private String endpoint;
-    private String application = "unknown";
+    private String application; // optional: the X-API-KEY identifies the application
     private String environment = "unknown";
     private String apiKey;
     private int timeoutMs = 5000;

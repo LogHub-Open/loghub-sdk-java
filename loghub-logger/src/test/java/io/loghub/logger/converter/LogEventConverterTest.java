@@ -31,6 +31,14 @@ class LogEventConverterTest {
     }
 
     @Test
+    void shouldOmitApplicationWhenNotConfigured() {
+        config.setApplication(" ");
+        LogEvent event = converter.convert(createMockLoggingEvent(
+                Level.INFO, "Test message", System.currentTimeMillis(), null, null));
+        assertNull(event.getApplication()); // the X-API-KEY identifies the application
+    }
+
+    @Test
     void shouldConvertBasicEvent() {
         ILoggingEvent loggingEvent = createMockLoggingEvent(
                 Level.INFO, "Test message", System.currentTimeMillis(), null, null);
