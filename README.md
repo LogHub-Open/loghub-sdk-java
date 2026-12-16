@@ -39,7 +39,7 @@
 
 ## ✨ Sobre
 
-O **LogHub SDK** é um monorepo Maven multi-módulo que fornece uma biblioteca Java reutilizável para capturar e enviar logs estruturados para a [LogHub API](https://github.com/LogHub-Open/loghub-api) de forma assíncrona e não-bloqueante, via um appender customizado do Logback.
+O **LogHub SDK** é um monorepo Maven multi-módulo que fornece uma biblioteca Java reutilizável para capturar e enviar logs estruturados para um [LogHub](https://github.com/LogHub-Open/loghub) self-hosted de forma assíncrona e não-bloqueante, via um appender customizado do Logback.
 
 ## 🌟 Funcionalidades
 
@@ -124,6 +124,9 @@ Pelo Maven Central:
 </dependency>
 ```
 
+O SDK usa o Logback da aplicação (`provided`). Spring Boot já traz o Logback; fora dele, adicione
+também `ch.qos.logback:logback-classic`.
+
 Para usar a versão em desenvolvimento, instale localmente e use `0.1.0-SNAPSHOT`:
 
 ```bash
@@ -155,7 +158,7 @@ que usa a versão da tag, assina com GPG e publica no Maven Central pelo
     </appender>
 
     <appender name="LOGHUB" class="io.loghub.logger.appender.HttpLogAppender">
-        <endpoint>http://api.loghub.io/api/logs</endpoint>
+        <endpoint>http://localhost:8080/api/logs</endpoint>
         <!-- application é opcional: a apiKey identifica a aplicação -->
         <environment>production</environment>
         <apiKey>${LOGHUB_API_KEY:-}</apiKey>
@@ -318,39 +321,12 @@ Este SDK foi projetado para ser leve e focado — propositalmente **não**:
 
 ## 🌐 Ecossistema LogHub
 
-O LogHub SDK faz parte de um ecossistema completo para gerenciamento de logs:
-
-| Projeto | Descrição | Link |
-|---------|-----------|------|
-| **LogHub API** | Backend RESTful para coleta, armazenamento e consulta de logs | [loghub-api](https://github.com/LogHub-Open/loghub-api) |
-| **LogHub SDK** | SDK para integração das aplicações com o LogHub | Este repositório |
-| **LogHub UI** | Interface web para visualização e diagnóstico de logs | [loghub-ui](https://github.com/LogHub-Open/loghub-ui) |
-
-```mermaid
-flowchart LR
-    subgraph Apps["🖥️ Suas Aplicações"]
-        A1[App 1 + SDK]
-        A2[App 2 + SDK]
-        A3[App N + SDK]
-    end
-
-    subgraph Backend["⚙️ LogHub API"]
-        API[REST API]
-        DB[(Database)]
-        API --> DB
-    end
-
-    subgraph Frontend["🌐 LogHub UI"]
-        UI[Interface Web]
-    end
-
-    A1 -->|logs| API
-    A2 -->|logs| API
-    A3 -->|logs| API
-    UI -->|consulta| API
-```
-
-**Como funciona:** suas aplicações usam o **SDK** para enviar logs estruturados via HTTP para a **API**, que os armazena e indexa; você visualiza e analisa os dados através da **UI**.
+O servidor, a interface e o contrato do evento ficam no monorepo
+[`LogHub-Open/loghub`](https://github.com/LogHub-Open/loghub). Para subir um LogHub, siga o
+[guia de self-hosting](https://github.com/LogHub-Open/loghub/blob/main/docs/self-hosting.md). O
+[guia de integração](https://github.com/LogHub-Open/loghub/blob/main/docs/integracao.md) cobre os
+SDKs e o `POST` HTTP para outras linguagens. Para Node.js, use o
+[`loghub-sdk-node`](https://github.com/LogHub-Open/loghub-sdk-node).
 
 ## 🤝 Contribuindo
 
